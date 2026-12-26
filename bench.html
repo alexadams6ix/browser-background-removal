@@ -1,0 +1,57 @@
+<!doctype html><meta charset="utf-8"><title>Background removal in the browser: the test</title>
+<body style="font:14px/1.6 system-ui;margin:40px"><p id="say">Starting…</p><script type="module">
+// bench.html?m=<model>&d=<webgpu|wasm>&t=<fp16|fp32|q8>&n=<how many pictures>   Masks and times go to serve.py, which writes them to out/.
+const q = new URLSearchParams(location.search);
+const m = q.get('m') || 'u2netp', d = q.get('d') || 'wasm', t = q.get('t') || '', n = +q.get('n') || 100;
+const key = `${m.split('/').pop()}-${d}${t && '-' + t}${q.get('ort') ? '-ort' + q.get('ort').split('-')[0] : ''}`.replace(/[^\w.-]/g, '');
+const post = (path, body) => fetch(path, { method: 'POST', body });
+const log = (row) => { document.getElementById('say').textContent = JSON.stringify(row); return post(`/log?k=${key}`, JSON.stringify(row)); };
+// &ort=<version> swaps the runtime under transformers.js, for example ort=1.33.0-dev.20261112-74f861c52
+const ort = q.get('ort');
+const CDN = ort ? `https://esm.sh/@huggingface/transformers@4.3.2?deps=onnxruntime-web@${ort}` : 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
+
+/** Every loader answers with one function: a photo (Blob) in, { ms, alpha } out. */
+async function small() {
+  const { load, cutOut } = await import('./cutout.js');
+  await load('u2netp.onnx', d);
+  return async (blob) => {
+    const start = performance.now(), canvas = await cutOut(blob), ms = performance.now() - start;
+    const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    return { ms, alpha: Uint8Array.from({ length: data.length / 4 }, (_, i) => data[i * 4 + 3]) };
+  };
+}
+async function anyPipeline() {
+  const { pipeline, RawImage } = await import(CDN);
+  const cut = await pipeline('background-removal', m, { device: d, ...(t && { dtype: t }) });
+  return async (blob) => {
+    const image = await RawImage.fromBlob(blob), start = performance.now();
+    const [out] = [await cut(image)].flat(), ms = performance.now() - start;
+    return { ms, alpha: Uint8Array.from({ length: out.width * out.height }, (_, i) => out.data[i * out.channels + out.channels - 1]) };
+  };
+}
+/** The npm package @imgly/background-removal: it brings its own model and its own runtime. */
+async function imgly() {
+  const { removeBackground, preload } = await import('https://esm.sh/@imgly/background-removal@1.7.0');
+  const settings = { device: d === 'webgpu' ? 'gpu' : 'cpu', model: t || 'isnet_fp16', output: { format: 'image/png' } };
+  await preload(settings);
+  return async (blob) => {
+    const start = performance.now(), png = await removeBackground(blob, settings), ms = performance.now() - start;
+    const bitmap = await createImageBitmap(png), g = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+    g.drawImage(bitmap, 0, 0);
+    const { data } = g.getImageData(0, 0, bitmap.width, bitmap.height);
+    return { ms, alpha: Uint8Array.from({ length: data.length / 4 }, (_, i) => data[i * 4 + 3]) };
+  };
+}
+try {
+  const gpu = await navigator.gpu?.requestAdapter();
+  await log({ at: 'start', m, d, t, browser: navigator.userAgent.match(/(Chrome|Firefox|Version)\/[\d.]+/)?.[0], gpu: gpu ? `${gpu.info.vendor} ${gpu.info.architecture}` : 'none', isolated: crossOriginIsolated });
+  const start = performance.now(), run = await (m === 'u2netp' ? small : m === 'imgly' ? imgly : anyPipeline)();
+  await log({ at: 'loaded', ms: Math.round(performance.now() - start) });
+  for (const { name } of (await (await fetch('pictures/list.json')).json()).slice(0, n)) {
+    const { ms, alpha } = await run(await (await fetch(`pictures/${name}.jpg`)).blob());
+    await post(`/mask?k=${key}&n=${name}`, alpha);
+    await log({ at: 'run', name, ms: +ms.toFixed(1) });
+  }
+  await log({ at: 'done' });
+} catch (e) { await log({ at: 'error', error: String(e?.message || e).slice(0, 600) }); }
+</script>

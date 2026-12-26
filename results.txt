@@ -1,0 +1,23 @@
+MacBook, Apple M3 Pro, macOS 27.2.1, Chrome 159, 26 December 2026.
+Keys: model, webgpu = graphics card, wasm = processor, then the file; ort1.33.0 = onnxruntime-web 1.33.0-dev.20261112-74f861c52.
+
+model                            pictures  usable(>0.9)  clean(>0.97)  failed(<0.8)  mean IoU  first ms  then ms (median)
+BEN2-ONNX-webgpu-fp16-ort1.33.0       100           100             96             0     0.993      1539      1292
+imgly-wasm-isnet_quint8                12             8              5             3     0.813      5955      5664
+imgly-webgpu                          100            89             77             7     0.952       256       195
+modnet-wasm-fp32                      100            71             63            18     0.895      1426      1368
+modnet-wasm-q8                        100            24             13            72     0.513      1547      1472
+modnet-webgpu-fp16                    100             0              0           100     0.366       184       113
+modnet-webgpu-fp16-ort1.33.0          100            71             63            18     0.895       610       109
+modnet-webgpu-fp32                     20             0              0            20     0.332       199       134
+ormbg-ONNX-wasm-q8                     12            10             10             2     0.925      7478      7340
+ormbg-ONNX-webgpu-fp16                100            91             78             9     0.940       289       239
+u2netp-wasm                           100            78             53            14     0.911       990       961
+
+Stopped with an error:
+BEN2-ONNX-webgpu-fp16: failed to call OrtRun(). ERROR_CODE: 1, ERROR_MESSAGE: buffer_manager.cc:562 WGPUBuffer onnxruntime::webgpu::BufferManager::Create(size_t, wgpu::BufferUsage, bool, bool) const [ONNXRuntimeError] : 1 : FAIL : Failed to create a WebGPU compute pipeline: [Invalid ShaderModule "LayerNorm"] is invalid due to a previous error. - While
+BiRefNet_lite-ONNX-wasm-fp32: failed to call OrtRun(). ERROR_CODE: 6, ERROR_MESSAGE: std::bad_alloc
+BiRefNet_lite-ONNX-webgpu-fp16-ort1.33.0: ) numbers_storage_buffers_ <= limits_.maxStorageBuffersPerShaderStage was false. Too many storage buffers in shader. Current: 11, Max is 10 
+BiRefNet_lite-ONNX-webgpu-fp16: ) numbers_storage_buffers_ <= limits_.maxStorageBuffersPerShaderStage was false. Too many storage buffers in shader. Current: 11, Max is 10 
+BiRefNet_lite-ONNX-webgpu-fp32: ) numbers_storage_buffers_ <= limits_.maxStorageBuffersPerShaderStage was false. Too many storage buffers in shader. Current: 11, Max is 10 
+u2netp-webgpu: ceil_mode output-shape is computed, but ceil_mode kernel execution (padding) is not yet implemented in the WebGPU MaxPool kernel

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Background removal in the browser: try three open models</title>
+<meta name="description" content="Cut the background out of a photo with U-2-Netp, ormbg or BEN2. The model runs in your browser and the photo stays on your computer. With results for 100 test pictures.">
+<link rel="canonical" href="https://alexadams6ix.github.io/browser-background-removal/">
+<style>
+  :root { color-scheme: dark; --bg: #0c0a12; --panel: #15121d; --line: #2b2737; --text: #efedf4; --soft: #aba7b8; --accent: #b5a8ff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.6 system-ui, sans-serif; color: var(--text); background: radial-gradient(70% 420px at 85% 0, rgba(152, 135, 239, .16), transparent), var(--bg); }
+  main { max-width: 980px; margin: 0 auto; padding: 56px 16px 72px; }
+  h1 { font-size: clamp(26px, 4.2vw, 38px); line-height: 1.15; letter-spacing: -.02em; margin: 0 0 12px; }
+  h2 { font-size: 21px; line-height: 1.3; margin: 56px 0 12px; }
+  p { max-width: 640px; margin: 0 0 16px; color: var(--soft); }
+  a { color: var(--accent); }
+  fieldset { border: 0; margin: 28px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  legend { padding: 0; margin-bottom: 8px; color: var(--soft); }
+  fieldset label { display: grid; padding: 10px 16px; min-height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); cursor: pointer; }
+  fieldset label:has(:checked) { border-color: var(--accent); }
+  fieldset label:has(:focus-visible), .pick:has(:focus-visible), button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  fieldset input, .pick input { position: absolute; opacity: 0; pointer-events: none; }
+  fieldset small { color: var(--soft); font-size: 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 20px 0 0; }
+  .pick, .save { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 12px; font-weight: 600; cursor: pointer; text-decoration: none; }
+  .pick { background: var(--accent); color: #14101f; }
+  .save { border: 1px solid var(--line); color: var(--text); }
+  .samples { display: flex; gap: 8px; }
+  .samples button { padding: 0; width: 72px; height: 44px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: none; cursor: pointer; }
+  .samples img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #say { min-height: 22px; margin: 16px 0; color: var(--text); }
+  .stage { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stage[hidden], .save[hidden], [data-gpu][hidden] { display: none; }
+  figure { margin: 0; }
+  figcaption { color: var(--soft); font-size: 12px; margin-top: 8px; }
+  .stage img, .stage canvas, .wide { width: 100%; height: auto; display: block; border-radius: 12px; border: 1px solid var(--line); }
+  .stage canvas { background: repeating-conic-gradient(#3a3648 0 25%, #4a465a 0 50%) 0 0 / 20px 20px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: 13px; }
+  th, td { text-align: left; padding: 10px 16px 10px 0; border-bottom: 1px solid var(--line); }
+  th { color: var(--soft); font-weight: 500; }
+  td:nth-child(n+5), th:nth-child(n+5) { font-variant-numeric: tabular-nums; }
+  @media (max-width: 640px) { main { padding-top: 32px; } .stage { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Cut out a background in your browser</h1>
+  <p>Pick a model and a photo. The model runs on your computer, and the photo is not uploaded.</p>
+
+  <fieldset>
+    <legend>Model</legend>
+    <label><input type="radio" name="model" value="u2netp" checked><b>U-2-Netp</b><small>4.6 MB</small></label>
+    <label data-gpu hidden><input type="radio" name="model" value="ormbg"><b>ormbg</b><small>88 MB</small></label>
+    <label data-gpu hidden><input type="radio" name="model" value="ben2"><b>BEN2</b><small>219 MB</small></label>
+  </fieldset>
+  <div class="row">
+    <label class="pick">Choose a photo<input type="file" accept="image/*"></label>
+    <div class="samples" role="group" aria-label="Or take one of our test pictures">
+      <button type="button" data-sample="074" aria-label="Scooter in a café"><img src="pictures/074.jpg" alt="" loading="lazy"></button>
+      <button type="button" data-sample="007" aria-label="Model boat in a room"><img src="pictures/007.jpg" alt="" loading="lazy"></button>
+      <button type="button" data-sample="090" aria-label="Camera on a white shelf"><img src="pictures/090.jpg" alt="" loading="lazy"></button>
+    </div>
+    <a class="save" hidden download="cut-out.png">Save the PNG</a>
+  </div>
+  <p id="say" role="status"></p>
+  <div class="stage" hidden>
+    <figure><img alt="The photo you chose"><figcaption>Photo</figcaption></figure>
+    <figure><canvas role="img" aria-label="The cut-out on a transparent background"></canvas><figcaption>Cut-out</figcaption></figure>
+  </div>
+
+  <h2>Five models on the same 100 pictures</h2>
+  <p>A cut-out is usable when it overlaps the real object by more than 90%, and failed below 80%. MacBook with an M3 Pro, Chrome 159, December 2026.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Model</th><th>Download</th><th>Licence</th><th>Runs on</th><th>Usable</th><th>Failed</th><th>Time per picture</th></tr></thead>
+    <tbody>
+      <tr><td>U-2-Netp</td><td>4.6 MB</td><td>Apache-2.0</td><td>processor</td><td>78</td><td>14</td><td>1.0 s</td></tr>
+      <tr><td>MODNet</td><td>26 MB</td><td>Apache-2.0</td><td>processor</td><td>71</td><td>18</td><td>1.4 s</td></tr>
+      <tr><td>@imgly/background-removal</td><td>88 MB</td><td>AGPL-3.0</td><td>graphics card</td><td>89</td><td>7</td><td>0.2 s</td></tr>
+      <tr><td>ormbg</td><td>88 MB</td><td>Apache-2.0</td><td>graphics card</td><td>91</td><td>9</td><td>0.24 s</td></tr>
+      <tr><td>BEN2, with a development build of ONNX Runtime</td><td>219 MB</td><td>MIT</td><td>graphics card</td><td>100</td><td>0</td><td>1.3 s</td></tr>
+    </tbody>
+  </table></div>
+  <h2>Five of the hard ones</h2>
+  <img class="wide" src="figures/compare.jpg" width="1600" height="811" alt="Five photos and what each model kept. Only BEN2 is right on all five." loading="lazy">
+  <p style="margin-top:32px">The pictures, the true edges and the scoring script are <a href="https://github.com/alexadams6ix/browser-background-removal">on GitHub</a>. Made by the <a href="https://imagera.ai">imagera.ai</a> team. U-2-Netp also runs in our <a href="https://imagera.ai/free/background-remover">free background remover</a>.</p>
+</main>
+<script type="module">
+const RELEASED = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
+const DEV_BUILD = 'https://esm.sh/@huggingface/transformers@4.3.2?deps=onnxruntime-web@1.33.0-dev.20261112-74f861c52';
+const MODELS = {
+  u2netp: async () => { const { load, cutOut } = await import('./cutout.js'); await load('u2netp.onnx'); return cutOut; },
+  ormbg: () => withTransformers(RELEASED, 'onnx-community/ormbg-ONNX'),
+  ben2: () => withTransformers(DEV_BUILD, 'onnx-community/BEN2-ONNX'),
+};
+const $ = (selector) => document.querySelector(selector);
+const say = (text) => { $('#say').textContent = text; };
+const ready = {};
+let photo, turn = 0;
+
+async function withTransformers(source, id) {
+  const { pipeline } = await import(source);
+  const progress_callback = ({ status, file, progress }) => { if (status === 'progress' && file.endsWith('.onnx')) say(`Loading the model: ${Math.round(progress)}%`); };
+  const cut = await pipeline('background-removal', id, { device: 'webgpu', dtype: 'fp16', progress_callback });
+  return async (blob) => {
+    const url = URL.createObjectURL(blob);
+    try { return (await cut([url]))[0].toCanvas(); } finally { URL.revokeObjectURL(url); }
+  };
+}
+
+async function run() {
+  if (!photo) return;
+  const mine = ++turn, name = $('input[name=model]:checked').value, view = $('.stage canvas'), save = $('.save');
+  $('.stage img').src = URL.createObjectURL(photo);
+  view.getContext('2d').clearRect(0, 0, view.width, view.height);
+  $('.stage').hidden = false;
+  save.hidden = true;
+  say('Loading the model…');
+  try {
+    const cutOut = await (ready[name] ??= MODELS[name]());
+    if (mine !== turn) return;
+    say('Working…');
+    const start = performance.now(), cut = await cutOut(photo), seconds = (performance.now() - start) / 1000;
+    if (mine !== turn) return;
+    Object.assign(view, { width: cut.width, height: cut.height }).getContext('2d').drawImage(cut, 0, 0);
+    save.href = URL.createObjectURL(await cut.convertToBlob({ type: 'image/png' }));
+    save.hidden = false;
+    say(`Done in ${seconds.toFixed(1)} s`);
+  } catch (error) {
+    delete ready[name];
+    if (mine === turn) say(`That did not work: ${error.message.slice(0, 160)}`);
+  }
+}
+
+$('input[type=file]').onchange = (e) => { [photo] = e.target.files; run(); };
+document.querySelectorAll('input[name=model]').forEach((input) => { input.onchange = run; });
+document.querySelectorAll('[data-sample]').forEach((button) => { button.onclick = async () => { photo = await (await fetch(`pictures/${button.dataset.sample}.jpg`)).blob(); run(); }; });
+if (await navigator.gpu?.requestAdapter()) document.querySelectorAll('[data-gpu]').forEach((label) => { label.hidden = false; });
+else say('This browser has no WebGPU, so only the small model is offered.');
+</script>
+</body>
+</html>
